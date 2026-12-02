@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<!-- Giao diện gốc: Nguyễn Trung Tín - 24151292. Bản chơi chung qua server Node.js -->
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lucky Car</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", Roboto, sans-serif; }
+  body { background: #0b0f2a; display: flex; justify-content: center; min-height: 100vh; color: #fff; }
+  .app { width: 100%; max-width: 420px; background: linear-gradient(180deg, #1a1446 0%, #0f1a4a 40%, #13265e 100%); padding: 10px; position: relative; overflow: hidden; min-height: 100vh; }
+  button { font: inherit; }
+
+  /* Thanh trên: tên người chơi + nút lưu */
+  .topbar { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 8px; gap: 8px; }
+  .topbar .who { color: #cfe0ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .who small { color: #8fa3d6; }
+  .btn { border: none; border-radius: 16px; padding: 6px 14px; font-weight: 600; color: #fff; cursor: pointer; background: linear-gradient(180deg, #43c66b, #1f8f45); white-space: nowrap; }
+  .btn.gray { background: #34477f; }
+
+  /* 1. Dòng chữ chạy */
+  .ticker { background: rgba(0,0,0,.35); border-radius: 6px; overflow: hidden; white-space: nowrap; font-size: 12px; padding: 6px 0; }
+  .ticker span { display: inline-block; padding-left: 100%; animation: run 16s linear infinite; }
+  @keyframes run { to { transform: translateX(-100%); } }
+
+  /* 2. Nút chọn mức cược */
+  .chips { display: flex; gap: 8px; margin: 10px 0; }
+  .chip { flex: 1; border: none; border-radius: 20px; padding: 8px 0; font-size: 15px; font-weight: 600; color: #fff; cursor: pointer;
+          background: linear-gradient(180deg, #3aa0ff, #1565d8); box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
+  .chip.active { background: linear-gradient(180deg, #f3c46b, #c8902e); }
+  .coin { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #ffcc33; color: #a66b00; font-size: 11px; font-weight: 800; margin-right: 3px; vertical-align: -3px; }
+
+  /* 3. Khung bàn chơi */
+  .board { background: rgba(10,20,60,.7); border: 1px solid #2c3f86; border-radius: 14px; padding: 10px; position: relative; }
+  .info { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px; }
+  .info .balance { color: #ffd34d; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .slot { position: relative; text-align: center; padding: 6px 2px 4px; border-radius: 12px; cursor: pointer; transition: .15s; }
+  .slot .car { font-size: 44px; height: 56px; filter: drop-shadow(0 4px 4px rgba(0,0,0,.6)); }
+  .slot .stage { height: 12px; margin: -6px auto 0; width: 80%; border-radius: 50%; background: radial-gradient(#b9c6e8, #5a6a99); box-shadow: 0 0 10px #6fa8ff; }
+  .slot .label { margin-top: 4px; background: #1d3a7a; border-radius: 6px; padding: 3px 0; font-size: 12px; line-height: 1.25; }
+  .slot .label small { color: #9fb4e6; display: block; font-size: 11px; }
+  .slot .bet { display: none; background: #e0a93a; color: #fff; border-radius: 10px; font-size: 12px; font-weight: 700; padding: 1px 0; }
+  .slot.has-bet .bet { display: block; }
+  .slot.has-bet .name { display: none; }
+  .slot.lit { background: rgba(255,230,120,.35); box-shadow: 0 0 18px #ffe066; }
+  .slot.win { background: rgba(255,230,120,.5); box-shadow: 0 0 26px #ffd000; }
+  .slot:active { transform: scale(.95); }
+
+  /* 4. Vòng đếm ngược */
+  .timer { display: grid; place-items: center; }
+  .ring { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#4fb3e8 var(--p, 100%), #2a3768 0); }
+  .ring .inner { width: 78px; height: 78px; border-radius: 50%; background: #13204f; display: grid; place-items: center; text-align: center; }
+  .ring b { font-size: 24px; display: block; }
+  .ring small { font-size: 11px; color: #9fb4e6; }
+
+  /* 5. Lịch sử kết quả */
+  .history { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 14px; color: #ffd34d; }
+  .history .items { display: flex; gap: 8px; font-size: 24px; overflow: hidden; }
+
+  /* 6. Top 10 hằng ngày */
+  .rank { margin-top: 12px; background: rgba(10,20,60,.7); border: 1px solid #2c3f86; border-radius: 14px; padding: 10px; }
+  .rank h3 { font-size: 15px; color: #ffe066; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; }
+  .rank h3 small { color: #8fa3d6; font-weight: 400; font-size: 12px; }
+  .rank ol { list-style: none; margin-top: 8px; }
+  .rank li { display: grid; grid-template-columns: 30px 1fr auto; gap: 6px; padding: 6px 4px; font-size: 14px; border-bottom: 1px solid #22336e; }
+  .rank li:last-child { border-bottom: 0; }
+  .rank li .n { color: #8fa3d6; text-align: center; }
+  .rank li .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rank li .t { color: #ffd34d; font-weight: 600; text-align: right; }
+  .rank li.me { background: rgba(79,179,232,.15); border-radius: 6px; }
+  .rank .empty { color: #8fa3d6; font-size: 13px; padding: 8px 4px; }
+
+  /* 7. Thông báo nhỏ */
+  .toast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); background: rgba(0,0,0,.8); padding: 8px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: .3s; pointer-events: none; white-space: nowrap; z-index: 20; }
+  .toast.show { opacity: 1; }
+
+  /* 8. Popup kết quả + bục Top 3 */
+  .overlay { position: absolute; inset: 0; background: rgba(15,25,70,.94); display: none; flex-direction: column; align-items: center; padding-top: 60px; z-index: 5; }
+  .overlay.show { display: flex; animation: fade .3s; }
+  @keyframes fade { from { opacity: 0; } }
+  .round-tag { background: #2b4aa0; padding: 4px 18px; border-radius: 0 0 10px 10px; font-size: 14px; position: absolute; top: 0; }
+  .overlay .big { font-size: 72px; }
+  .card { width: 85%; background: #1a2a63; border: 1px solid #3c55a8; border-radius: 12px; text-align: center; padding: 12px; margin: 12px 0; }
+  .card h3 { color: #ffe066; font-weight: 500; border-bottom: 1px solid #3c55a8; padding-bottom: 8px; margin-bottom: 8px; }
+  .podium { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: end; gap: 6px; width: 92%; margin-top: 10px; }
+  .pl { text-align: center; font-size: 13px; min-width: 0; }
+  .pl .medal { font-size: 34px; }
+  .pl .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 2px 0; }
+  .pl .base { margin-top: 4px; border-radius: 8px 8px 0 0; background: #2b4aa0; display: grid; place-items: center; font-weight: 700; color: #ffd34d; }
+  .pl.p1 .medal { font-size: 46px; }
+  .pl.p1 .base { height: 70px; background: linear-gradient(180deg, #c8902e, #7a5410); color: #fff; }
+  .pl.p2 .base { height: 50px; background: linear-gradient(180deg, #8fa3c8, #4a5a80); color: #fff; }
+  .pl.p3 .base { height: 36px; background: linear-gradient(180deg, #c07a4a, #6e3f1e); color: #fff; }
+  .pl.none { opacity: .45; }
+
+  /* 9. Màn hình vào game / lưu */
+  .screen { position: absolute; inset: 0; background: rgba(11,15,42,.97); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; z-index: 10; text-align: center; gap: 14px; }
+  .screen.show { display: flex; }
+  .screen h1 { font-size: 34px; color: #ffe066; }
+  .screen p { color: #cfe0ff; font-size: 15px; line-height: 1.5; }
+  .screen input { width: 100%; max-width: 280px; font-size: 16px; padding: 12px 14px; border-radius: 10px; border: 1px solid #3c55a8; background: #13204f; color: #fff; text-align: center; }
+  .screen .btn { font-size: 16px; padding: 12px 28px; border-radius: 22px; }
+  .linkbox { width: 100%; max-width: 340px; background: #13204f; border: 1px solid #3c55a8; border-radius: 10px; padding: 10px; font-size: 13px; word-break: break-all; color: #9fd0ff; user-select: all; }
+  .err { color: #ff8a8a; font-size: 14px; min-height: 18px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <span class="who" id="who"></span>
+    <span><button class="btn" id="saveBtn">💾 Lưu &amp; thoát</button></span>
+  </div>
+
+  <div class="ticker"><span id="ticker">Chào mừng đến Lucky Car! Chọn xe bạn tin sẽ thắng ✨</span></div>
+  <div class="chips" id="chips"></div>
+
+  <div class="board">
+    <div class="info">
+      <span>Lượt: <b id="round">-</b> &nbsp; Chọn (<span id="picks">0</span>/6)</span>
+      <span class="balance"><span class="coin">$</span><span id="balance">0</span></span>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="history">Kết Quả : <div class="items" id="history"></div></div>
+  </div>
+
+  <div class="rank">
+    <h3>🏆 Top 10 hôm nay <small id="rankNote">reset lúc 0 giờ</small></h3>
+    <ol id="top10"></ol>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="round-tag">Lượt: <span id="ovRound"></span></div>
+    <div class="big" id="ovCar"></div>
+    <div id="ovName"></div>
+    <div class="card">
+      <h3>Hưởng thụ</h3>
+      <div>Bạn nhận: <span class="coin">$</span><b id="ovMine">0</b></div>
+      <div style="margin-top:6px;color:#9fb4e6;font-size:13px">Tổng thưởng cả ván: <span id="ovTotal">0</span> xu</div>
+    </div>
+    <div style="background:#22357a;padding:4px 16px;border-radius:12px;font-size:13px">Top thưởng lượt này</div>
+    <div class="podium" id="podium"></div>
+  </div>
+
+  <!-- Màn hình vào game -->
+  <div class="screen" id="joinScreen">
+    <h1>🏎️ Lucky Car</h1>
+    <p>Nhập tên để vào chơi.<br>Mỗi người mới nhận sẵn <b style="color:#ffd34d">3000 xu</b>.</p>
+    <input id="nameInput" maxlength="20" placeholder="Tên của bạn" autocomplete="off">
+    <button class="btn" id="joinBtn">Vào chơi</button>
+    <div class="err" id="joinErr"></div>
+  </div>
+
+  <!-- Màn hình sau khi lưu -->
+  <div class="screen" id="savedScreen">
+    <h1>💾 Đã lưu</h1>
+    <p id="savedText"></p>
+    <div class="linkbox" id="savedLink"></div>
+    <button class="btn" id="copyBtn">Sao chép link</button>
+    <p style="font-size:13px;color:#8fa3d6">Giữ link này cẩn thận: ai có link đều chơi tiếp được bằng tài khoản của bạn.</p>
+    <button class="btn gray" id="backBtn">Chơi tiếp</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+{
+// ===== DỮ LIỆU HIỂN THỊ (luật chơi nằm ở server) =====
+const CARS = [
+  { icon: "🛵", name: "Super Motor",  time: "50 min",  mult: 5  },
+  { icon: "🛴", name: "Bright Motor", time: "50 min",  mult: 5  },
+  { icon: "🏍️", name: "Super Motor",  time: "50 min",  mult: 5  },
+  { icon: "🏍️", name: "Bright Motor", time: "50 min",  mult: 5  },
+  { icon: "🚘", name: "Magic Car",    time: "100 min", mult: 10 },
+  { icon: "🚙", name: "Luxury SUV",   time: "150 min", mult: 15 },
+  { icon: "🏎️", name: "Magic Sports", time: "250 min", mult: 25 },
+  { icon: "🚜", name: "Magic Tank",   time: "450 min", mult: 45 },
+];
+const RING = [0, 1, 2, 5, 8, 7, 6, 3];   // vị trí ô trong lưới 3x3, chạy theo chiều kim đồng hồ
+const CHIP_VALUES = [5, 30, 100, 1000];
+const BET_TIME = 30;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = n => Number(n).toLocaleString("vi-VN");
+
+let token = null, chip = 30, es = null, S = null;   // S = trạng thái mới nhất từ server
+let lastPhase = null, animRound = null;
+
+// ===== VẼ =====
+function renderChips() {
+  $("chips").innerHTML = CHIP_VALUES.map(v =>
+    `<button class="chip ${v === chip ? "active" : ""}" data-chip="${v}"><span class="coin">$</span>x${v}</button>`).join("");
+}
+function renderGrid() {
+  const cells = [];
+  for (let pos = 0; pos < 9; pos++) {
+    if (pos === 4) { cells.push(`<div class="timer"><div class="ring" id="ring"><div class="inner" id="timerText"></div></div></div>`); continue; }
+    const i = RING.indexOf(pos), c = CARS[i];
+    cells.push(`<div class="slot" id="slot${i}" data-slot="${i}">
+        <div class="car">${c.icon}</div><div class="stage"></div>
+        <div class="label"><div class="name">${c.name}</div>
+          <div class="bet"><span class="coin">$</span><span id="bet${i}"></span></div>
+          <small>${c.time} · x${c.mult}</small></div></div>`);
+  }
+  $("grid").innerHTML = cells.join("");
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+function render() {
+  if (!S || !S.me) return;
+  const me = S.me;
+  $("who").innerHTML = `👤 ${esc(me.name)} <small>· hôm nay +${fmt(me.today)} xu · ${S.online} người online</small>`;
+  $("balance").textContent = fmt(me.balance);
+  $("round").textContent = S.round;
+  $("picks").textContent = Object.keys(me.bets).length;
+  CARS.forEach((_, i) => {
+    const b = me.bets[i] || 0;
+    $("slot" + i).classList.toggle("has-bet", b > 0);
+    $("bet" + i).textContent = "X" + b;
+  });
+
+  // Đồng hồ
+  const ring = $("ring");
+  if (S.phase === "bet") {
+    ring.style.setProperty("--p", (S.timeLeft / BET_TIME * 100) + "%");
+    $("timerText").innerHTML = `<div><b>${S.timeLeft}s</b><small>Thời gian<br>còn</small></div>`;
+  } else {
+    ring.style.setProperty("--p", "0%");
+    $("timerText").innerHTML = `<small>${S.phase === "spin" ? "Đang<br>quay" : "Chờ<br>lượt mới"}</small>`;
+  }
+
+  $("history").innerHTML = S.history.map(w => `<span>${CARS[w].icon}</span>`).join("");
+
+  // Top 10
+  $("top10").innerHTML = S.top10.length
+    ? S.top10.map((t, k) => `<li class="${t.name === me.name ? "me" : ""}"><span class="n">${["🥇", "🥈", "🥉"][k] || k + 1}</span><span class="nm">${esc(t.name)}</span><span class="t">${fmt(t.total)} xu</span></li>`).join("")
+    : `<li class="empty">Hôm nay chưa ai nhận thưởng. Bạn hãy là người đầu tiên!</li>`;
+
+  // Chuyển pha: bắt đầu quay / hiện kết quả / ván mới
+  if (S.phase !== lastPhase) {
+    if (S.phase === "spin" && animRound !== S.round) { animRound = S.round; spinTo(S.winner); }
+    if (S.phase === "result") showResult();
+    if (S.phase === "bet") newRound();
+    lastPhase = S.phase;
+  }
+}
+
+// ===== HIỆU ỨNG ĐÈN CHẠY =====
+function spinTo(winner) {
+  const totalSteps = 3 * 8 + winner;
+  let step = 0, delay = 60;
+  (function tick() {
+    document.querySelectorAll(".slot").forEach(s => s.classList.remove("lit"));
+    $("slot" + (step % 8)).classList.add("lit");
+    if (step === totalSteps) return;
+    step++;
+    if (totalSteps - step < 10) delay += 40;
+    setTimeout(tick, delay);
+  })();
+}
+
+function showResult() {
+  const r = S.lastResult; if (!r) return;
+  const car = CARS[r.winner];
+  document.querySelectorAll(".slot").forEach(s => s.classList.remove("lit", "win"));
+  $("slot" + r.winner).classList.add("win");
+  $("ovRound").textContent = r.round;
+  $("ovCar").textContent = car.icon;
+  $("ovName").innerHTML = `${car.name} <small style="color:#9fb4e6">· x${car.mult}</small>`;
+  $("ovMine").textContent = fmt(S.me.prize || 0);
+  $("ovTotal").textContent = fmt(r.totalPrize);
+  // Bục: hạng 2 bên trái, hạng 1 ở giữa, hạng 3 bên phải
+  const order = [[1, "🥈", "p2"], [0, "🥇", "p1"], [2, "🥉", "p3"]];
+  $("podium").innerHTML = order.map(([k, medal, cls]) => {
+    const p = r.top3[k];
+    return p
+      ? `<div class="pl ${cls}"><div class="medal">${medal}</div><div class="nm">${esc(p.name)}</div><div class="base">+${fmt(p.prize)}</div></div>`
+      : `<div class="pl ${cls} none"><div class="medal">${medal}</div><div class="nm">—</div><div class="base"></div></div>`;
+  }).join("");
+  $("overlay").classList.add("show");
+  $("ticker").textContent = `[Lucky Car] Lượt ${r.round}: ${car.name} thắng! Tổng thưởng cả ván: ${fmt(r.totalPrize)} xu · Bạn nhận ${fmt(S.me.prize || 0)} xu`;
+}
+
+function newRound() {
+  $("overlay").classList.remove("show");
+  document.querySelectorAll(".slot").forEach(s => s.classList.remove("win", "lit"));
+}
+
+// ===== GỌI SERVER =====
+async function api(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || "Lỗi kết nối");
+  return data;
+}
+
+function connect() {
+  if (es) es.close();
+  es = new EventSource("/api/events?p=" + encodeURIComponent(token));
+  es.onmessage = e => { S = JSON.parse(e.data); render(); };
+  es.onerror = () => { if (es.readyState === EventSource.CLOSED) toast("Mất kết nối server"); };
+}
+
+function startPlaying(t) {
+  token = t;
+  try { sessionStorage.setItem("luckycar_token", t); } catch (e) {}
+  $("joinScreen").classList.remove("show");
+  connect();
+}
+
+// Vào game: ưu tiên link đã lưu (?p=...), sau đó phiên đang mở, cuối cùng là màn hình nhập tên
+async function boot() {
+  renderChips(); renderGrid();
+  const fromLink = new URLSearchParams(location.search).get("p");
+  let saved = null; try { saved = sessionStorage.getItem("luckycar_token"); } catch (e) {}
+  for (const t of [fromLink, saved]) {
+    if (!t) continue;
+    const r = await fetch("/api/me?p=" + encodeURIComponent(t));
+    if (r.ok) { if (t === fromLink) toast("Đã mở lại tiến trình đã lưu"); return startPlaying(t); }
+    if (t === fromLink) $("joinErr").textContent = "Link lưu không còn hiệu lực, hãy vào bằng tên mới.";
+  }
+  $("joinScreen").classList.add("show");
+  $("nameInput").focus();
+}
+
+// ===== SỰ KIỆN =====
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest("[data-chip]"); if (!b) return;
+  chip = Number(b.dataset.chip); renderChips();
+});
+$("grid").addEventListener("click", async e => {
+  const s = e.target.closest("[data-slot]"); if (!s || !token) return;
+  try { const r = await api("/api/bet", { token, slot: Number(s.dataset.slot), chip }); toast(r.msg); }
+  catch (err) { toast(err.message); }
+});
+
+async function join() {
+  const name = $("nameInput").value.trim();
+  if (!name) { $("joinErr").textContent = "Hãy nhập tên"; return; }
+  try { const r = await api("/api/join", { name }); history.replaceState(null, "", "/"); startPlaying(r.token); }
+  catch (err) { $("joinErr").textContent = err.message; }
+}
+$("joinBtn").addEventListener("click", join);
+$("nameInput").addEventListener("keydown", e => { if (e.key === "Enter") join(); });
+
+$("saveBtn").addEventListener("click", async () => {
+  try {
+    await api("/api/save", { token });
+    const link = location.origin + "/?p=" + token;
+    $("savedText").innerHTML = `<b>${esc(S.me.name)}</b> đang có <b style="color:#ffd34d">${fmt(S.me.balance)} xu</b>.<br>Lần sau mở đúng link dưới đây để chơi tiếp.`;
+    $("savedLink").textContent = link;
+    if (es) es.close();
+    try { sessionStorage.removeItem("luckycar_token"); } catch (e) {}
+    $("savedScreen").classList.add("show");
+  } catch (err) { toast(err.message); }
+});
+$("copyBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("savedLink").textContent); toast("Đã sao chép link"); }
+  catch (e) { toast("Hãy bôi đen link rồi sao chép"); }
+});
+$("backBtn").addEventListener("click", () => {
+  $("savedScreen").classList.remove("show");
+  history.replaceState(null, "", "/?p=" + token);
+  startPlaying(token);
+});
+
+boot();
+}
+</script>
+</body>
+</html>
