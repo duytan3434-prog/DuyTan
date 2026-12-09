@@ -17,7 +17,7 @@ const CARS = [
   { name: "Magic Car", mult: 10 }, { name: "Luxury SUV", mult: 15 },
   { name: "Magic Sports", mult: 25 }, { name: "Magic Tank", mult: 45 },
 ];
-const CHIPS = [5, 30, 100, 1000];
+const CHIPS = [10, 100, 1000, 10000];
 const START_COINS = 3000, MAX_PICKS = 6;
 const BET_TIME = 30, SPIN_TIME = 7, RESULT_TIME = 6;      // giây
 const UNSAVED_TTL = 10 * 60 * 1000;                       // người chưa lưu: xoá sau 10 phút rời đi
@@ -198,13 +198,14 @@ const routes = {
       return json(res, 400, { error: "Cược không hợp lệ" });
     const b = bets[token] || {};
     if (!b[slot] && Object.keys(b).length >= MAX_PICKS) return json(res, 400, { error: "Chỉ được chọn tối đa 6 ô" });
-    if (p.balance < chip) return json(res, 400, { error: "Không đủ xu" });
-    p.balance -= chip;
-    b[slot] = (b[slot] || 0) + chip;
+    if (p.balance <= 0) return json(res, 400, { error: "Không đủ xu" });
+    const amount = Math.min(chip, p.balance);   // không đủ xu thì đặt hết số xu đang có
+    p.balance -= amount;
+    b[slot] = (b[slot] || 0) + amount;
     bets[token] = b;
     persist();
     for (const c of clients) if (c.token === token) push(c);
-    json(res, 200, { ok: true, msg: `Chọn thành công, tốn ${chip} xu` });
+    json(res, 200, { ok: true, msg: amount < chip ? `Đặt hết ${amount} xu` : `Chọn thành công, tốn ${amount} xu` });
   },
   // Lưu tiến trình: giữ tài khoản vĩnh viễn, trả về link riêng
   "POST /api/save": async (req, res) => {

@@ -178,14 +178,14 @@ const CARS = [
   { icon: "🚜", name: "Magic Tank",   time: "450 min", mult: 45 },
 ];
 const RING = [0, 1, 2, 5, 8, 7, 6, 3];   // vị trí ô trong lưới 3x3, chạy theo chiều kim đồng hồ
-const CHIP_VALUES = [5, 30, 100, 1000];
+const CHIP_VALUES = [10, 100, 1000, 10000];
 const BET_TIME = 30;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = n => Number(n).toLocaleString("vi-VN");
 
-let token = null, chip = 30, es = null, S = null;   // S = trạng thái mới nhất từ server
+let token = null, chip = 100, es = null, S = null;   // S = trạng thái mới nhất từ server
 let lastPhase = null, animRound = null;
 
 // ===== VẼ =====
