@@ -37,6 +37,8 @@
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .slot { position: relative; text-align: center; padding: 6px 2px 4px; border-radius: 12px; cursor: pointer; transition: .15s; }
   .slot .car { font-size: 44px; height: 56px; filter: drop-shadow(0 4px 4px rgba(0,0,0,.6)); }
+  /* Tô đỏ emoji để phân biệt 2 xe cùng hình 🏍️ */
+  .red { display: inline-block; filter: grayscale(1) sepia(1) saturate(9) hue-rotate(-45deg) brightness(.95); }
   .slot .stage { height: 12px; margin: -6px auto 0; width: 80%; border-radius: 50%; background: radial-gradient(#b9c6e8, #5a6a99); box-shadow: 0 0 10px #6fa8ff; }
   .slot .label { margin-top: 4px; background: #1d3a7a; border-radius: 6px; padding: 3px 0; font-size: 12px; line-height: 1.25; }
   .slot .label small { color: #9fb4e6; display: block; font-size: 11px; }
@@ -171,7 +173,7 @@ const CARS = [
   { icon: "🛵", name: "Super Motor",  time: "50 min",  mult: 5  },
   { icon: "🛴", name: "Bright Motor", time: "50 min",  mult: 5  },
   { icon: "🏍️", name: "Super Motor",  time: "50 min",  mult: 5  },
-  { icon: "🏍️", name: "Bright Motor", time: "50 min",  mult: 5  },
+  { icon: "🏍️", name: "Bright Motor", time: "50 min",  mult: 5, tint: "red" },   // cùng emoji với Super Motor nên tô đỏ
   { icon: "🚘", name: "Magic Car",    time: "100 min", mult: 10 },
   { icon: "🚙", name: "Luxury SUV",   time: "150 min", mult: 15 },
   { icon: "🏎️", name: "Magic Sports", time: "250 min", mult: 25 },
@@ -184,6 +186,7 @@ const BET_TIME = 30;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = n => Number(n).toLocaleString("vi-VN");
+const icon = c => `<span class="${c.tint || ""}">${c.icon}</span>`;   // emoji xe, kèm màu tô nếu có
 
 let token = null, chip = 100, es = null, S = null;   // S = trạng thái mới nhất từ server
 let lastPhase = null, animRound = null;
@@ -199,7 +202,7 @@ function renderGrid() {
     if (pos === 4) { cells.push(`<div class="timer"><div class="ring" id="ring"><div class="inner" id="timerText"></div></div></div>`); continue; }
     const i = RING.indexOf(pos), c = CARS[i];
     cells.push(`<div class="slot" id="slot${i}" data-slot="${i}">
-        <div class="car">${c.icon}</div><div class="stage"></div>
+        <div class="car">${icon(c)}</div><div class="stage"></div>
         <div class="label"><div class="name">${c.name}</div>
           <div class="bet"><span class="coin">$</span><span id="bet${i}"></span></div>
           <small>${c.time} · x${c.mult}</small></div></div>`);
@@ -236,7 +239,7 @@ function render() {
     $("timerText").innerHTML = `<small>${S.phase === "spin" ? "Đang<br>quay" : "Chờ<br>lượt mới"}</small>`;
   }
 
-  $("history").innerHTML = S.history.map(w => `<span>${CARS[w].icon}</span>`).join("");
+  $("history").innerHTML = S.history.map(w => icon(CARS[w])).join("");
 
   // Top 10
   $("top10").innerHTML = S.top10.length
@@ -272,7 +275,7 @@ function showResult() {
   document.querySelectorAll(".slot").forEach(s => s.classList.remove("lit", "win"));
   $("slot" + r.winner).classList.add("win");
   $("ovRound").textContent = r.round;
-  $("ovCar").textContent = car.icon;
+  $("ovCar").innerHTML = icon(car);
   $("ovName").innerHTML = `${car.name} <small style="color:#9fb4e6">· x${car.mult}</small>`;
   $("ovMine").textContent = fmt(S.me.prize || 0);
   $("ovTotal").textContent = fmt(r.totalPrize);
